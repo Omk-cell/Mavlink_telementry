@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MAVLink Drone Telemetry Dashboard</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #111111;
+      --surface-2: #1a1a1a;
+      --border: #222222;
+      --text: #e0e0e0;
+      --text-dim: #888888;
+      --accent: #00ff9d;
+      --green: #22c55e;
+      --red: #ef4444;
+      --orange: #f97316;
+      --amber: #f59e0b;
+      --cyan: #67e8f9;
+      --sky: #0ea5e9;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .title-font {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 600;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      background: var(--green);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: bold;
+      color: black;
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .status-pill {
+      background: var(--surface-2);
+      padding: 8px 20px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .status-pill:hover {
+      background: #222;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .armed .dot {
+      background: var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    .disarmed .dot {
+      background: var(--red);
+    }
+
+    .battery-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: monospace;
+      font-size: 13px;
+    }
+
+    .battery-bar-outer {
+      width: 110px;
+      height: 20px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .battery-bar-inner {
+      height: 100%;
+      background: linear-gradient(to right, #10b981, #06b6d4);
+      transition: width 0.4s ease;
+    }
+
+    .connect-btn {
+      background: white;
+      color: black;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 14px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .connect-btn.running {
+      background: var(--green);
+      color: white;
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .left-panel {
+      width: 280px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+      margin-bottom: 12px;
+    }
+
+    .big-number {
+      font-family: monospace;
+      font-size: 48px;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .unit {
+      font-size: 14px;
+      color: var(--accent);
+      margin-top: 4px;
+    }
+
+    .gps-box {
+      background: #0d0d0d;
+      padding: 16px;
+      border-radius: 16px;
+      font-family: monospace;
+      font-size: 13px;
+    }
+
+    .gps-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 6px 0;
+    }
+
+    .center-panel {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+    }
+
+    .horizon-wrapper {
+      filter: drop-shadow(0 0 40px rgba(0,255,157,0.25));
+    }
+
+    #horizon {
+      width: 420px;
+      height: 420px;
+    }
+
+    .aircraft-symbol line,
+    .aircraft-symbol polygon {
+      stroke: #fef08c;
+      stroke-width: 7;
+      stroke-linecap: round;
+    }
+
+    .heading-box {
+      position: absolute;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17,17,17,0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      padding: 12px 32px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .big-heading {
+      font-family: monospace;
+      font-size: 42px;
+      font-weight: bold;
+      color: var(--amber);
+    }
+
+    .right-panel {
+      width: 320px;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .status-card {
+      background: #0d0d0d;
+      padding: 16px 20px;
+      border-radius: 16px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    .control-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .control-btn {
+      padding: 16px;
+      border: none;
+      border-radius: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-size: 14px;
+    }
+
+    .rtl-btn { background: var(--orange); color: white; }
+    .land-btn { background: var(--red);   color: white; }
+
+    .rtl-btn:hover { background: #ea580c; }
+    .land-btn:hover  { background: #dc2626; }
+
+    footer {
+      height: 56px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-dim);
+      font-family: monospace;
+      flex-shrink: 0;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.4; }
+    }
+
+    .animate-pulse-dot {
+      animation: pulse 2s infinite;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex; align-items:center; gap:16px;">
+    <div class="logo">M</div>
+    <div>
+      <div class="title-font" style="font-size:22px; letter-spacing:-0.5px;">MAVLINK TELEMETRY</div>
+      <div style="font-size:11px; color:var(--text-dim); margin-top:2px;">Autonomous Drone • Simulation</div>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-pill" id="armed-status" onclick="toggleArmed()">
+      <div class="dot" id="armed-dot"></div>
+      <span id="armed-text">DISARMED</span>
+    </div>
+
+    <div class="battery-container">
+      <span style="font-size:11px; color:var(--text-dim);">BAT</span>
+      <div class="battery-bar-outer">
+        <div class="battery-bar-inner" id="battery-bar" style="width:87%"></div>
+      </div>
+      <span id="battery-text" style="font-family:monospace; width:48px; text-align:right;">87%</span>
+    </div>
+
+    <div style="font-family:monospace; font-size:20px;" id="timer">00:00</div>
+
+    <button class="connect-btn" onclick="startSimulation()" id="connectBtn">
+      ▶ START SIM
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- Left panel -->
+  <div class="left-panel">
+    <div class="section-title">ATTITUDE</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-bottom:48px;">
+      <div>
+        <div style="font-size:10px; color:var(--text-dim);">ROLL</div>
+        <div class="big-number" id="roll">0.0°</div>
+      </div>
+      <div>
+        <div style="font-size:10px; color:var(--text-dim);">PITCH</div>
+        <div class="big-number" id="pitch">0.0°</div>
+      </div>
+    </div>
+
+    <div class="section-title">POSITION & SPEED</div>
+    <div style="margin-bottom:32px;">
+      <div style="display:flex; justify-content:space-between; margin-bottom:24px;">
+        <div>
+          <div style="font-size:11px; color:var(--text-dim);">ALT AGL</div>
+          <div class="big-number" id="alt">142.8</div>
+          <div class="unit">m</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:11px; color:var(--text-dim);">V/S</div>
+          <div class="big-number" id="vspeed" style="color:var(--cyan);">+1.2</div>
+          <div class="unit">m/s</div>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between;">
+        <div>
+          <div style="font-size:11px; color:var(--text-dim);">GSPEED</div>
+          <div class="big-number" id="gspeed">8.4</div>
+          <div class="unit">m/s</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:11px; color:var(--text-dim);">HEADING</div>
+          <div class="big-number" id="heading">042°</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">GPS</div>
+    <div class="gps-box">
+      <div class="gps-row"><span>LAT</span><span id="lat">18.5204° N</span></div>
+      <div class="gps-row"><span>LON</span><span id="lon">73.8567° E</span></div>
+      <div class="gps-row"><span>SATS</span><span id="sats">14 • 3D FIX</span></div>
+    </div>
+  </div>
+
+  <!-- Center – Horizon -->
+  <div class="center-panel">
+    <div class="horizon-wrapper">
+      <svg id="horizon" viewBox="0 0 420 420">
+        <defs>
+          <clipPath id="clip"><circle cx="210" cy="210" r="190"/></clipPath>
+          <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#0ea5e9"/>
+            <stop offset="100%" stop-color="#1e40af"/>
+          </linearGradient>
+          <linearGradient id="ground" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#166534"/>
+            <stop offset="100%" stop-color="#052e16"/>
+          </linearGradient>
+        </defs>
+
+        <g id="horizon-group" clip-path="url(#clip)">
+          <rect width="420" height="420" fill="url(#sky)"/>
+          <rect y="210" width="420" height="210" fill="url(#ground)"/>
+          <line x1="30" y1="210" x2="390" y2="210" stroke="white" stroke-width="8" stroke-linecap="round"/>
+          <line x1="90" y1="170" x2="130" y2="170" stroke="white" stroke-width="4"/>
+          <line x1="290" y1="170" x2="330" y2="170" stroke="white" stroke-width="4"/>
+          <line x1="90" y1="250" x2="130" y2="250" stroke="white" stroke-width="4"/>
+          <line x1="290" y1="250" x2="330" y2="250" stroke="white" stroke-width="4"/>
+        </g>
+
+        <!-- Aircraft symbol (fixed in center) -->
+        <g class="aircraft-symbol">
+          <line x1="110" y1="210" x2="310" y2="210"/>
+          <line x1="210" y1="175" x2="210" y2="245"/>
+          <polygon points="210,175 195,195 225,195"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="heading-box">
+      <span style="font-size:13px; color:var(--text-dim);">HDG</span>
+      <div class="big-heading" id="bigHdg">042°</div>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="right-panel">
+    <div class="section-title">FLIGHT STATUS</div>
+
+    <div class="status-card">
+      <span>Flight Mode</span>
+      <span id="mode" style="color:var(--green); font-family:monospace; font-weight:500;">AUTO</span>
+    </div>
+
+    <div class="status-card">
+      <span>Home Distance</span>
+      <span style="font-family:monospace; font-size:24px;">184 <span style="font-size:14px;">m</span></span>
+    </div>
+
+    <div style="margin-top:auto;">
+      <div class="section-title" style="margin-bottom:12px;">CONTROLS</div>
+      <div class="control-buttons">
+        <button class="control-btn rtl-btn" onclick="alert('RTL command sent (demo)')">RTL</button>
+        <button class="control-btn land-btn" onclick="alert('LAND command sent (demo)')">LAND</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div>Connected • UDP 14550 • Simulation Mode</div>
+  <div style="display:flex; gap:32px;">
+    <span>MAVLink v2 • 142 msg/s</span>
+    <span id="clock">--:--:--</span>
+  </div>
+</footer>
+
+<script>
+  const data = {
+    roll: 0,
+    pitch: 0,
+    heading: 42,
+    alt: 142.8,
+    vspeed: 1.2,
+    gspeed: 8.4,
+    battery: 87,
+    armed: false,
+    mode: "AUTO",
+    lat: 18.5204,
+    lon: 73.8567,
+    sats: 14
+  };
+
+  let running = false;
+  let seconds = 0;
+  let animationFrame;
+
+  function pad(n) { return n < 10 ? '0'+n : n; }
+
+  function updateUI() {
+    document.getElementById('roll').textContent   = data.roll.toFixed(1)  + '°';
+    document.getElementById('pitch').textContent  = data.pitch.toFixed(1) + '°';
+    document.getElementById('alt').textContent    = data.alt.toFixed(1);
+    document.getElementById('vspeed').textContent = (data.vspeed >= 0 ? '+' : '') + data.vspeed.toFixed(1);
+    document.getElementById('gspeed').textContent = data.gspeed.toFixed(1);
+    document.getElementById('heading').textContent = pad(Math.round(data.heading)) + '°';
+    document.getElementById('bigHdg').textContent = pad(Math.round(data.heading)) + '°';
+    document.getElementById('lat').textContent    = data.lat.toFixed(4) + '° N';
+    document.getElementById('lon').textContent    = data.lon.toFixed(4) + '° E';
+    document.getElementById('sats').textContent   = data.sats + ' • 3D FIX';
+
+    document.getElementById('battery-bar').style.width = data.battery + '%';
+    document.getElementById('battery-text').textContent = Math.round(data.battery) + '%';
+
+    const statusEl = document.getElementById('armed-status');
+    const dotEl    = document.getElementById('armed-dot');
+    const textEl   = document.getElementById('armed-text');
+
+    if (data.armed) {
+      statusEl.className = 'status-pill armed';
+      textEl.textContent = 'ARMED • ' + data.mode;
+    } else {
+      statusEl.className = 'status-pill disarmed';
+      textEl.textContent = 'DISARMED';
+    }
+
+    // Horizon rotation
+    const group = document.getElementById('horizon-group');
+    if (group) {
+      const rot = `rotate(${data.roll} 210 210) translate(0 ${-data.pitch * 3.5})`;
+      group.setAttribute('transform', rot);
+    }
+  }
+
+  function simulate() {
+    if (!running) return;
+
+    data.roll   = Math.sin(Date.now()/900)  * 15 + (Math.random()-0.5)*3;
+    data.pitch  = Math.cos(Date.now()/1400) * 10 + (Math.random()-0.5)*2;
+    data.heading = (data.heading + 0.6) % 360;
+    data.alt    += (Math.random()-0.5) * 0.4;
+    data.vspeed = Math.sin(Date.now()/700) * 3;
+    data.gspeed = 7 + Math.sin(Date.now()/1100) * 4;
+
+    if (Math.random() > 0.96) data.battery = Math.max(8, data.battery - 0.15);
+
+    seconds++;
+    const min = Math.floor(seconds/60);
+    const sec = seconds % 60;
+    document.getElementById('timer').textContent = pad(min) + ':' + pad(sec);
+
+    updateUI();
+
+    animationFrame = requestAnimationFrame(simulate);
+  }
+
+  function startSimulation() {
+    if (running) return;
+    running = true;
+    const btn = document.getElementById('connectBtn');
+    btn.textContent = '● LIVE';
+    btn.classList.add('running');
+    simulate();
+  }
+
+  function toggleArmed() {
+    data.armed = !data.armed;
+    updateUI();
+  }
+
+  // Clock
+  setInterval(() => {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('en-GB',{hour12:false});
+  }, 1000);
+
+  // Initial render
+  updateUI();
+</script>
+
+</body>
+</html>

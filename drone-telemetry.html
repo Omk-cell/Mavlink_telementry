@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DRONE TELEMETRY — LIVE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;
+  --surface:#161b22;
+  --surface2:#1c2128;
+  --border:#30363d;
+  --text:#e6edf3;
+  --muted:#8b949e;
+  --blue:#388bfd;
+  --cyan:#39d0d8;
+  --green:#3fb950;
+  --yellow:#d29922;
+  --red:#f85149;
+  --sky:#1c4f8c;
+  --earth:#8b5e2e;
+  --font-mono:'JetBrains Mono',monospace;
+  --font-ui:'Inter',sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font-ui);overflow-x:hidden}
+body{display:flex;flex-direction:column;min-height:100vh}
+
+/* ─── GLOBAL HEADER ─── */
+.global-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 20px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:13px;font-weight:700;letter-spacing:.15em;color:var(--text)}
+.logo svg{color:var(--cyan)}
+.header-center{font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.1em}
+.header-right{display:flex;align-items:center;gap:16px;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.sys-time{color:var(--cyan);font-weight:600}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:pulse-green 2s infinite}
+
+/* ─── STATUS BAR ─── */
+.status-bar{
+  display:flex;gap:12px;
+  padding:12px 20px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.status-card{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:10px 12px;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:8px;
+  gap:4px;
+  position:relative;overflow:hidden;
+  min-height:70px;
+}
+.status-card::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--card-accent,var(--blue)),transparent);
+  opacity:.5;
+}
+.sc-icon{width:20px;height:20px;color:var(--muted);flex-shrink:0}
+.sc-label{font-family:var(--font-ui);font-size:10px;font-weight:600;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+.sc-val{font-family:var(--font-mono);font-size:18px;font-weight:600;letter-spacing:.04em;transition:color .3s}
+.sc-unit{font-family:var(--font-ui);font-size:10px;color:var(--muted);margin-left:2px}
+
+/* status bar card accent colors */
+.sc-mode{--card-accent:var(--blue)} .sc-mode .sc-val{color:var(--blue)}
+.sc-arm{--card-accent:var(--green)} .sc-arm .sc-val{color:var(--green)}
+.sc-alt{--card-accent:var(--cyan)} .sc-alt .sc-val{color:var(--cyan)}
+.sc-hdg{--card-accent:var(--cyan)} .sc-hdg .sc-val{color:var(--cyan)}
+.sc-mission{--card-accent:var(--green)} .sc-mission .sc-val{color:var(--green)}
+
+/* ─── MAIN GRID ─── */
+.main-grid{
+  display:grid;
+  grid-template-columns:1fr 1.5fr 1fr;
+  gap:16px;
+  padding:16px 20px;
+  flex:1;
+  min-height:0;
+}
+
+/* ─── PANELS ─── */
+.panel{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:10px;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  position:relative;
+}
+.panel-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px 8px;
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.panel-title{font-family:var(--font-ui);font-size:10px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+.panel-badge{font-family:var(--font-mono);font-size:9px;padding:2px 6px;border-radius:3px;background:var(--surface2);border:1px solid var(--border);color:var(--muted)}
+.panel-body{flex:1;display:flex;flex-direction:column;padding:14px;gap:10px;min-height:0;position:relative}
+
+/* ─── LEFT COLUMN ─── */
+.left-col{display:flex;flex-direction:column;gap:16px}
+
+/* Camera */
+.camera-panel{flex:1;min-height:0}
+.camera-body{
+  flex:1;min-height:0;
+  position:relative;
+  background:#060a0f;
+  overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+}
+/* scanline overlay */
+.camera-body::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,255,100,.018) 3px,rgba(0,255,100,.018) 4px);
+  pointer-events:none;z-index:2;
+}
+/* moving scanline */
+.scanline{
+  position:absolute;left:0;right:0;height:3px;
+  background:linear-gradient(transparent,rgba(0,255,100,.08),transparent);
+  animation:scanline-move 4s linear infinite;
+  z-index:3;pointer-events:none;
+}
+/* phosphor border glow */
+.camera-body::after{
+  content:'';position:absolute;inset:0;
+  box-shadow:inset 0 0 30px rgba(0,200,80,.06);
+  border:1px solid rgba(0,200,80,.1);
+  pointer-events:none;z-index:4;border-radius:0;
+}
+.cam-label{position:absolute;top:10px;left:10px;font-family:var(--font-mono);font-size:10px;color:rgba(0,220,80,.5);z-index:5;letter-spacing:.1em}
+.live-badge{
+  position:absolute;top:10px;right:10px;
+  display:flex;align-items:center;gap:5px;
+  font-family:var(--font-mono);font-size:10px;font-weight:700;
+  color:var(--red);z-index:5;letter-spacing:.12em;
+}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--red);animation:pulse-red 1.2s ease-in-out infinite}
+.cam-text{
+  font-family:var(--font-mono);font-size:11px;color:rgba(0,200,80,.35);
+  z-index:5;text-align:center;letter-spacing:.1em;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+}
+.cam-cursor{animation:blink .9s step-end infinite}
+/* subtle noise */
+.cam-noise{
+  position:absolute;inset:0;z-index:1;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity:.4;
+}
+
+/* Battery */
+.battery-panel{flex:0 0 160px}
+.battery-body{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 14px}
+.battery-gauge{position:relative;width:110px;height:110px}
+.battery-gauge svg{width:100%;height:100%}
+.batt-pct-text{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-family:var(--font-mono);font-size:22px;font-weight:700;color:var(--green);
+}
+.batt-pct-label{font-family:var(--font-ui);font-size:9px;color:var(--muted);letter-spacing:.1em;margin-top:-2px}
+.battery-readings{display:flex;gap:20px;width:100%}
+.batt-reading{display:flex;flex-direction:column;align-items:center;gap:2px}
+.br-val{font-family:var(--font-mono);font-size:15px;font-weight:600;color:var(--blue)}
+.br-lbl{font-family:var(--font-ui);font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+
+/* ─── CENTER COLUMN ─── */
+.center-col{display:flex;flex-direction:column;gap:16px}
+
+/* Attitude */
+.attitude-panel{flex:1;min-height:0}
+.attitude-body{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px}
+.ahi-wrap{position:relative;width:200px;height:200px;flex-shrink:0}
+.ahi-wrap svg{width:100%;height:100%}
+.ahi-readings{display:flex;gap:28px;font-family:var(--font-mono)}
+.ahi-r{display:flex;flex-direction:column;align-items:center;gap:2px}
+.ahi-r-val{font-size:17px;font-weight:600;color:var(--cyan);transition:all .2s}
+.ahi-r-lbl{font-size:9px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+
+/* Compass */
+.compass-panel{flex:1;min-height:0}
+.compass-body{display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px}
+.compass-wrap{position:relative;width:180px;height:180px;flex-shrink:0}
+.compass-wrap svg{width:100%;height:100%}
+
+/* ─── RIGHT COLUMN ─── */
+.right-col{display:flex;flex-direction:column;gap:16px}
+
+/* Optical Flow */
+.flow-panel{flex:1;min-height:0}
+.flow-body{display:flex;flex-direction:column;gap:12px;padding:14px}
+.flow-plot-wrap{
+  width:100%;aspect-ratio:1;max-width:130px;
+  align-self:center;
+  position:relative;
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:6px;
+  overflow:hidden;
+}
+.flow-plot-wrap::before{
+  content:'';position:absolute;inset:0;
+  background:
+    linear-gradient(var(--border) 1px,transparent 1px),
+    linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:25% 25%;
+  opacity:.4;
+}
+.flow-dot{
+  position:absolute;width:8px;height:8px;border-radius:50%;
+  background:var(--blue);box-shadow:0 0 8px var(--blue);
+  transform:translate(-50%,-50%);
+  transition:left .18s ease-out,top .18s ease-out;
+  z-index:2;
+}
+.flow-crosshair{
+  position:absolute;inset:0;
+  background:linear-gradient(var(--border),var(--border)) center/1px 100% no-repeat,
+             linear-gradient(var(--border),var(--border)) center/100% 1px no-repeat;
+  opacity:.5;z-index:1;
+}
+.flow-readings{display:flex;flex-direction:column;gap:6px}
+.flow-row{display:flex;align-items:center;justify-content:space-between}
+.flow-lbl{font-family:var(--font-ui);font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.flow-val{font-family:var(--font-mono);font-size:13px;color:var(--blue);font-weight:600}
+.quality-bar{flex:1;height:4px;background:var(--surface2);border-radius:2px;margin:0 8px}
+.quality-fill{height:100%;background:var(--green);border-radius:2px;transition:width .3s}
+
+/* Altitude Trend */
+.alt-trend-panel{flex:1;min-height:0}
+.alt-trend-body{display:flex;flex-direction:column;gap:8px;padding:10px 14px}
+.alt-canvas-wrap{flex:1;min-height:0;position:relative}
+canvas#altCanvas{width:100%;height:100%;display:block}
+.alt-meta{display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;color:var(--muted)}
+
+/* ─── ANIMATIONS ─── */
+@keyframes scanline-move{from{top:-4px}to{top:100%}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes pulse-red{0%,100%{opacity:1;box-shadow:0 0 6px var(--red)}50%{opacity:.4;box-shadow:0 0 2px var(--red)}}
+@keyframes pulse-green{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes arm-flash{0%,100%{color:var(--green)}50%{color:var(--yellow)}}
+
+/* ─── RESPONSIVE ─── */
+@media(max-width:1100px){
+  .main-grid{grid-template-columns:1fr 1fr;grid-template-rows:auto auto}
+  .right-col{grid-column:1/-1;flex-direction:row}
+  .flow-panel,.alt-trend-panel{flex:1}
+}
+@media(max-width:768px){
+  .status-bar{flex-wrap:wrap}
+  .status-card{min-width:calc(50% - 6px)}
+  .main-grid{grid-template-columns:1fr;grid-template-rows:auto}
+  .right-col{flex-direction:column}
+}
+</style>
+</head>
+<body>
+
+<!-- GLOBAL HEADER -->
+<header class="global-header" aria-label="System header">
+  <div class="logo">
+    <svg class="logo" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+    </svg>
+    NEXUS·UAV / TELEMETRY
+  </div>
+  <div class="header-center">VEHICLE: NEXUS-7 · SERIAL: NX7-2024-003A · LINK: MAVLINK2</div>
+  <div class="header-right">
+    <span>SYS: <span class="sys-time" id="sysTime">00:00:00</span></span>
+    <span>SIG: <span style="color:var(--green);font-weight:700">98%</span></span>
+    <span class="conn-dot" title="Connected"></span>
+  </div>
+</header>
+
+<!-- STATUS BAR -->
+<div class="status-bar" role="region" aria-label="Flight status overview">
+
+  <div class="status-card sc-mode" aria-label="Flight mode">
+    <svg class="sc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+    </svg>
+    <div class="sc-label">Flight Mode</div>
+    <div class="sc-val" id="flightModeVal" aria-live="polite">STABILIZE</div>
+  </div>
+
+  <div class="status-card sc-arm" aria-label="Arm status">
+    <svg class="sc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </svg>
+    <div class="sc-label">Arm Status</div>
+    <div class="sc-val" id="armStatusVal" aria-live="polite">DISARMED</div>
+  </div>
+
+  <div class="status-card sc-alt" aria-label="Altitude">
+    <svg class="sc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 19V5M5 12l7-7 7 7"/>
+    </svg>
+    <div class="sc-label">Altitude</div>
+    <div class="sc-val" id="altitudeVal" aria-live="polite">0.00<span class="sc-unit">m</span></div>
+  </div>
+
+  <div class="status-card sc-hdg" aria-label="Heading">
+    <svg class="sc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/>
+    </svg>
+    <div class="sc-label">Heading</div>
+    <div class="sc-val" id="headingVal" aria-live="polite">000<span class="sc-unit">°</span></div>
+  </div>
+
+  <div class="status-card sc-mission" aria-label="Mission state">
+    <svg class="sc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/>
+    </svg>
+    <div class="sc-label">Mission State</div>
+    <div class="sc-val" id="missionStateVal" aria-live="polite">IDLE</div>
+  </div>
+
+</div>
+
+<!-- MAIN GRID -->
+<div class="main-grid">
+
+  <!-- LEFT COLUMN -->
+  <div class="left-col">
+
+    <!-- Camera -->
+    <div class="panel camera-panel" aria-label="Live camera feed">
+      <div class="panel-header">
+        <span class="panel-title">Live Camera Feed</span>
+        <span class="panel-badge">RGB · 1080p</span>
+      </div>
+      <div class="camera-body" style="flex:1;padding:0">
+        <div class="cam-noise"></div>
+        <div class="scanline"></div>
+        <div class="cam-label">CAM 1</div>
+        <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+        <div class="cam-text">
+          <span style="font-size:13px;letter-spacing:.15em">NO VIDEO SIGNAL</span>
+          <span style="font-size:10px;opacity:.6">CAMERA FEED ACTIVE<span class="cam-cursor">_</span></span>
+          <span style="font-size:9px;opacity:.35;margin-top:4px">RES: 1920×1080 · FPS: 30 · CODEC: H.264</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Battery -->
+    <div class="panel battery-panel" aria-label="Battery status">
+      <div class="panel-header">
+        <span class="panel-title">Battery</span>
+        <span class="panel-badge" id="battBadge">LIPO 3S</span>
+      </div>
+      <div class="battery-body">
+        <div class="battery-gauge">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <defs>
+              <linearGradient id="battGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#3fb950"/>
+                <stop offset="60%" stop-color="#d29922"/>
+                <stop offset="100%" stop-color="#f85149"/>
+              </linearGradient>
+            </defs>
+            <!-- Track arc 270° -->
+            <circle cx="60" cy="60" r="50" fill="none" stroke="#1c2128" stroke-width="10"
+              stroke-dasharray="235.6 78.5" stroke-dashoffset="-39.3"
+              stroke-linecap="round" transform="rotate(135 60 60)"/>
+            <!-- Fill arc -->
+            <circle id="battArc" cx="60" cy="60" r="50" fill="none" stroke="url(#battGrad)" stroke-width="10"
+              stroke-dasharray="235.6 78.5" stroke-dashoffset="-39.3"
+              stroke-linecap="round" transform="rotate(135 60 60)"
+              style="transition:stroke-dasharray 1s ease"/>
+          </svg>
+          <div class="batt-pct-text">
+            <span id="battPct">100</span>
+            <span class="batt-pct-label">CHARGE</span>
+          </div>
+        </div>
+        <div class="battery-readings">
+          <div class="batt-reading">
+            <div class="br-val" id="battV">11.80<span style="font-size:10px;color:var(--muted)">V</span></div>
+            <div class="br-lbl">Voltage</div>
+          </div>
+          <div class="batt-reading">
+            <div class="br-val" id="battA">0.0<span style="font-size:10px;color:var(--muted)">A</span></div>
+            <div class="br-lbl">Current</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /left-col -->
+
+  <!-- CENTER COLUMN -->
+  <div class="center-col">
+
+    <!-- Attitude Indicator -->
+    <div class="panel attitude-panel" aria-label="Attitude indicator">
+      <div class="panel-header">
+        <span class="panel-title">Attitude Indicator</span>
+        <span class="panel-badge" id="ahiBadge">AHI · IMU-0</span>
+      </div>
+      <div class="attitude-body">
+        <div class="ahi-wrap">
+          <svg id="ahiSVG" viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <clipPath id="ahiClip">
+                <circle cx="100" cy="100" r="88"/>
+              </clipPath>
+              <!-- Outer ring gradient -->
+              <radialGradient id="outerGrad" cx="50%" cy="50%">
+                <stop offset="85%" stop-color="transparent"/>
+                <stop offset="100%" stop-color="rgba(0,0,0,.6)"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Moving group (roll + pitch) -->
+            <g id="ahiMoving" clip-path="url(#ahiClip)">
+              <!-- Sky -->
+              <rect id="ahiSky" x="-200" y="-200" width="600" height="400" fill="#1c4f8c"/>
+              <!-- Earth -->
+              <rect id="ahiEarth" x="-200" y="0" width="600" height="400" fill="#8b5e2e"/>
+              <!-- Pitch lines -->
+              <g id="pitchLines" font-family="JetBrains Mono,monospace" font-size="8" fill="#e6edf3" opacity=".7">
+                <line x1="60" y1="-60" x2="140" y2="-60" stroke="white" stroke-width="1.2"/>
+                <text x="45" y="-57">+30</text><text x="147" y="-57">+30</text>
+                <line x1="70" y1="-40" x2="130" y2="-40" stroke="white" stroke-width="1"/>
+                <text x="55" y="-37">+20</text><text x="133" y="-37">+20</text>
+                <line x1="78" y1="-20" x2="122" y2="-20" stroke="white" stroke-width="1"/>
+                <text x="63" y="-17">+10</text><text x="125" y="-17">+10</text>
+                <line x1="60" y1="60" x2="140" y2="60" stroke="white" stroke-width="1.2"/>
+                <text x="45" y="64">-30</text><text x="147" y="64">-30</text>
+                <line x1="70" y1="40" x2="130" y2="40" stroke="white" stroke-width="1"/>
+                <text x="55" y="44">-20</text><text x="133" y="44">-20</text>
+                <line x1="78" y1="20" x2="122" y2="20" stroke="white" stroke-width="1"/>
+                <text x="63" y="24">-10</text><text x="125" y="24">-10</text>
+              </g>
+              <!-- Horizon line -->
+              <line x1="-200" y1="100" x2="600" y2="100" stroke="white" stroke-width="2"/>
+            </g>
+
+            <!-- Fixed overlay: outer ring shadow -->
+            <circle cx="100" cy="100" r="88" fill="url(#outerGrad)" pointer-events="none"/>
+            <circle cx="100" cy="100" r="88" fill="none" stroke="#30363d" stroke-width="2"/>
+
+            <!-- Fixed: bank angle ticks on outer ring -->
+            <g id="bankTicks" stroke="#8b949e" stroke-width="1" fill="none">
+              <!-- ticks at ±10,20,30,45,60 degrees -->
+              <g transform="rotate(-60 100 100)"><line x1="100" y1="14" x2="100" y2="22"/></g>
+              <g transform="rotate(-45 100 100)"><line x1="100" y1="14" x2="100" y2="22"/></g>
+              <g transform="rotate(-30 100 100)"><line x1="100" y1="14" x2="100" y2="20"/></g>
+              <g transform="rotate(-20 100 100)"><line x1="100" y1="14" x2="100" y2="19"/></g>
+              <g transform="rotate(-10 100 100)"><line x1="100" y1="14" x2="100" y2="19"/></g>
+              <g transform="rotate(10 100 100)"><line x1="100" y1="14" x2="100" y2="19"/></g>
+              <g transform="rotate(20 100 100)"><line x1="100" y1="14" x2="100" y2="19"/></g>
+              <g transform="rotate(30 100 100)"><line x1="100" y1="14" x2="100" y2="20"/></g>
+              <g transform="rotate(45 100 100)"><line x1="100" y1="14" x2="100" y2="22"/></g>
+              <g transform="rotate(60 100 100)"><line x1="100" y1="14" x2="100" y2="22"/></g>
+            </g>
+            <!-- Top bank indicator triangle (fixed) -->
+            <polygon points="100,18 96,28 104,28" fill="white" stroke="none"/>
+
+            <!-- Fixed aircraft symbol -->
+            <g stroke="white" stroke-width="2" fill="none" stroke-linecap="round">
+              <!-- fuselage -->
+              <line x1="100" y1="92" x2="100" y2="108"/>
+              <!-- wings -->
+              <line x1="74" y1="100" x2="95" y2="100"/>
+              <line x1="105" y1="100" x2="126" y2="100"/>
+              <!-- tail -->
+              <line x1="94" y1="106" x2="106" y2="106"/>
+              <!-- center dot -->
+              <circle cx="100" cy="100" r="2.5" fill="white" stroke="none"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ahi-readings">
+          <div class="ahi-r">
+            <div class="ahi-r-val" id="rollVal">+0.0°</div>
+            <div class="ahi-r-lbl">Roll</div>
+          </div>
+          <div class="ahi-r">
+            <div class="ahi-r-val" id="pitchVal">+0.0°</div>
+            <div class="ahi-r-lbl">Pitch</div>
+          </div>
+          <div class="ahi-r">
+            <div class="ahi-r-val" id="yawVal">+0.0°</div>
+            <div class="ahi-r-lbl">Yaw</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compass -->
+    <div class="panel compass-panel" aria-label="Compass">
+      <div class="panel-header">
+        <span class="panel-title">Compass</span>
+        <span class="panel-badge">MAG · FUSED</span>
+      </div>
+      <div class="compass-body">
+        <div class="compass-wrap">
+          <svg id="compassSVG" viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <radialGradient id="compGrad" cx="50%" cy="50%">
+                <stop offset="0%" stop-color="#1c2128"/>
+                <stop offset="100%" stop-color="#0d1117"/>
+              </radialGradient>
+            </defs>
+            <!-- Background -->
+            <circle cx="100" cy="100" r="96" fill="url(#compGrad)" stroke="#30363d" stroke-width="1.5"/>
+            <circle cx="100" cy="100" r="88" fill="none" stroke="#1c2128" stroke-width="1"/>
+
+            <!-- Degree ticks (every 10°) -->
+            <g id="compassTicks" stroke="#30363d" stroke-width="1">
+              <!-- Generated by JS -->
+            </g>
+            <!-- Major ticks (every 30°) -->
+            <g id="compassMajTicks" stroke="#8b949e" stroke-width="1.5">
+            </g>
+
+            <!-- Cardinal labels (rotate with compass, so we offset them in JS) -->
+            <!-- Fixed group, needle rotates inside -->
+            <text x="100" y="24" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="13" font-weight="700" fill="#f85149">N</text>
+            <text x="100" y="185" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" fill="#8b949e">S</text>
+            <text x="185" y="104" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" fill="#8b949e">E</text>
+            <text x="15" y="104" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11" fill="#8b949e">W</text>
+
+            <!-- Rotating group (needle + rose) -->
+            <g id="compassRose">
+              <!-- Rose lines -->
+              <line x1="100" y1="28" x2="100" y2="172" stroke="#1c2128" stroke-width="1" opacity=".5"/>
+              <line x1="28" y1="100" x2="172" y2="100" stroke="#1c2128" stroke-width="1" opacity=".5"/>
+              <!-- Needle: red tip (north) white tail (south) -->
+              <polygon points="100,36 96,100 104,100" fill="#f85149"/>
+              <polygon points="100,164 96,100 104,100" fill="white" opacity=".7"/>
+              <circle cx="100" cy="100" r="5" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+            </g>
+
+            <!-- Center heading display -->
+            <text id="compassHdgText" x="100" y="107" text-anchor="middle"
+              font-family="JetBrains Mono,monospace" font-size="14" font-weight="700" fill="#39d0d8">000°</text>
+
+            <!-- Degree labels at 30° intervals (fixed labels, rose rotates) -->
+            <!-- These are static and don't rotate -->
+          </svg>
+        </div>
+        <div style="display:flex;gap:20px;font-family:var(--font-mono)">
+          <div class="ahi-r">
+            <div class="ahi-r-val" id="compassHdgBig" style="font-size:22px">000°</div>
+            <div class="ahi-r-lbl">Heading</div>
+          </div>
+          <div class="ahi-r">
+            <div class="ahi-r-val" style="color:var(--muted);font-size:13px" id="compassDir">N</div>
+            <div class="ahi-r-lbl">Direction</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /center-col -->
+
+  <!-- RIGHT COLUMN -->
+  <div class="right-col">
+
+    <!-- Optical Flow -->
+    <div class="panel flow-panel" aria-label="Optical flow sensor">
+      <div class="panel-header">
+        <span class="panel-title">Optical Flow</span>
+        <span class="panel-badge">PX4FLOW · 50Hz</span>
+      </div>
+      <div class="flow-body">
+        <div class="flow-plot-wrap">
+          <div class="flow-crosshair"></div>
+          <div class="flow-dot" id="flowDot"></div>
+        </div>
+        <div class="flow-readings">
+          <div class="flow-row">
+            <span class="flow-lbl">Flow X</span>
+            <span class="flow-val" id="flowXVal" aria-live="polite">0.000</span>
+          </div>
+          <div class="flow-row">
+            <span class="flow-lbl">Flow Y</span>
+            <span class="flow-val" id="flowYVal" aria-live="polite">0.000</span>
+          </div>
+          <div class="flow-row">
+            <span class="flow-lbl">Quality</span>
+            <div class="quality-bar"><div class="quality-fill" id="qualityFill" style="width:100%"></div></div>
+            <span class="flow-val" id="qualityVal" aria-live="polite">100%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Altitude Trend -->
+    <div class="panel alt-trend-panel" aria-label="Altitude trend chart">
+      <div class="panel-header">
+        <span class="panel-title">Altitude Trend</span>
+        <span class="panel-badge">60s HISTORY</span>
+      </div>
+      <div class="alt-trend-body">
+        <div class="alt-canvas-wrap" style="min-height:120px">
+          <canvas id="altCanvas"></canvas>
+        </div>
+        <div class="alt-meta">
+          <span>0s</span>
+          <span id="altTrendCurrent" style="color:var(--cyan)">0.00m</span>
+          <span>60s</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /right-col -->
+
+</div><!-- /main-grid -->
+
+<script>
+// ─────────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────────
+const state = {
+  phase: 'preflight',
+  time: 0,
+  altitude: 0, altTarget: 0,
+  roll: 0, pitch: 0, yaw: 0,
+  heading: 0,
+  battVoltage: 11.8, battPercent: 100, battCurrent: 0,
+  flowX: 0, flowY: 0, flowQuality: 100,
+  flightMode: 'STABILIZE',
+  armStatus: 'DISARMED',
+  missionState: 'IDLE',
+  altHistory: [],  // {t, alt}
+  hoverYawTarget: 45,
+  simStart: Date.now(),
+  lastBattUpdate: 0,
+  lastAltHistUpdate: 0,
+};
+
+// ─────────────────────────────────────────────
+//  HELPERS
+// ─────────────────────────────────────────────
+const noise = (amp) => (Math.random() - .5) * 2 * amp;
+const lerp  = (a, b, t) => a + (b - a) * t;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const fmt1  = (n) => n.toFixed(1);
+const fmt2  = (n) => n.toFixed(2);
+const fmt3  = (n) => n.toFixed(3);
+const fmtHdg = (n) => String(Math.round(n) % 360).padStart(3,'0');
+
+function headingDir(h){
+  const dirs=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  return dirs[Math.round(h/22.5)%16];
+}
+
+// sinusoidal with noise
+function sineNoise(t, freq, amp, noiseAmp){
+  return Math.sin(t * freq) * amp + noise(noiseAmp);
+}
+
+// ─────────────────────────────────────────────
+//  SIMULATION STATE MACHINE
+// ─────────────────────────────────────────────
+function updateSim(){
+  const elapsed = (Date.now() - state.simStart) / 1000; // seconds
+  state.time = elapsed;
+
+  // PHASE TRANSITIONS
+  // Full loop: preflight(0-8) → arming(8-10) → takeoff(10-20) → hover(20-320) → landing(320-335) → reset(>340)
+  const T = elapsed % 345; // loop every ~5.75 min
+
+  // Determine phase
+  let phase;
+  if(T < 8)        phase = 'preflight';
+  else if(T < 10)  phase = 'arming';
+  else if(T < 20)  phase = 'takeoff';
+  else if(T < 320) phase = 'hover';
+  else if(T < 335) phase = 'landing';
+  else             phase = 'preflight';
+
+  state.phase = phase;
+
+  // ── PRE-FLIGHT ──
+  if(phase === 'preflight'){
+    state.flightMode = 'STABILIZE';
+    state.armStatus  = 'DISARMED';
+    state.missionState = 'IDLE';
+    state.altitude   = 0;
+    state.altTarget  = 0;
+    state.roll  = 0; state.pitch = 0; state.yaw = 0;
+    state.heading    = 0;
+    state.battVoltage   = 11.8;
+    state.battPercent   = 100;
+    state.battCurrent   = 0;
+    state.flowX = 0; state.flowY = 0; state.flowQuality = 100;
+  }
+
+  // ── ARMING ──
+  else if(phase === 'arming'){
+    state.flightMode   = 'STABILIZE';
+    state.armStatus    = 'ARMED';
+    state.missionState = 'ARMED';
+    state.altitude     = 0;
+    state.battCurrent  = lerp(0, 2, (T-8)/2);
+    state.roll   = noise(.5); state.pitch = noise(.3); state.yaw = noise(.2);
+  }
+
+  // ── TAKEOFF ──
+  else if(phase === 'takeoff'){
+    const p = (T-10)/10; // 0→1 over 10 seconds
+    state.flightMode   = 'GUIDED';
+    state.armStatus    = 'ARMED';
+    state.missionState = 'TAKEOFF';
+    state.altTarget    = 4.0;
+    state.altitude     = lerp(0, 4.0, p) + noise(.02);
+    state.altitude     = clamp(state.altitude, 0, 4.1);
+    state.battCurrent  = lerp(2, 10, p) + noise(1);
+    state.battVoltage  = lerp(11.8, 11.65, p);
+    state.battPercent  = lerp(100, 98, p);
+    state.pitch = lerp(0, 3.5, p) + noise(.5);
+    state.roll  = sineNoise(T, .8, 1.2, .3);
+    state.yaw   = sineNoise(T, .2, 1.5, .2);
+    state.heading = (state.heading + .3 + noise(.1)) % 360;
+    state.flowX = noise(.05); state.flowY = noise(.05);
+    state.flowQuality = lerp(0, 90, p);
+  }
+
+  // ── HOVER ──
+  else if(phase === 'hover'){
+    const hT = T - 20; // time in hover phase
+    state.flightMode   = hT > 10 ? 'AUTO' : 'LOITER';
+    state.armStatus    = 'ARMED';
+    state.missionState = 'MISSION ACTIVE';
+
+    // Altitude: 4.0 ± small oscillations
+    const altOsc = Math.sin(hT * .3) * .05 + Math.sin(hT * .7) * .04 + noise(.03);
+    state.altitude = clamp(4.0 + altOsc, 3.7, 4.3);
+
+    // Attitude oscillations
+    state.roll  = Math.sin(hT * .4) * 1.5 + Math.sin(hT * 1.1) * .5 + noise(.2);
+    state.pitch = Math.sin(hT * .35 + 1) * 1.2 + Math.sin(hT * .9) * .4 + noise(.15);
+    state.yaw   = Math.sin(hT * .15) * 2 + noise(.2);
+
+    // Heading drifts slowly
+    state.heading = (state.heading + .006 + noise(.003) + 360) % 360;
+
+    // Battery degrades over full 300s hover
+    state.battVoltage  = 11.65 - (hT / 300) * .45 + noise(.005);
+    state.battPercent  = Math.max(88, 98 - (hT / 300) * 10);
+    state.battCurrent  = 8 + Math.sin(hT * .2) * 1.5 + noise(.5);
+
+    // Optical flow
+    state.flowX = Math.sin(hT * .5) * .15 + noise(.05);
+    state.flowY = Math.sin(hT * .4 + 1) * .12 + noise(.04);
+    state.flowQuality = clamp(92 + noise(4), 80, 100);
+  }
+
+  // ── LANDING ──
+  else if(phase === 'landing'){
+    const p = (T - 320) / 15; // 0→1
+    state.flightMode   = 'LAND';
+    state.armStatus    = 'ARMED';
+    state.missionState = 'LANDING';
+    state.altitude     = lerp(4.0, 0, p) + noise(.015);
+    state.altitude     = clamp(state.altitude, 0, 4.1);
+    state.battCurrent  = lerp(8, 1, p) + noise(.5);
+    state.pitch = lerp(1, 0, p) + noise(.2);
+    state.roll  = sineNoise(T, .6, .8, .2);
+    state.yaw   = noise(.2);
+    state.flowX = noise(.03); state.flowY = noise(.03);
+    state.flowQuality = lerp(90, 0, p);
+  }
+}
+
+// ─────────────────────────────────────────────
+//  DOM REFS
+// ─────────────────────────────────────────────
+const $  = id => document.getElementById(id);
+const flightModeEl  = $('flightModeVal');
+const armStatusEl   = $('armStatusVal');
+const altitudeEl    = $('altitudeVal');
+const headingEl     = $('headingVal');
+const missionEl     = $('missionStateVal');
+const battPctEl     = $('battPct');
+const battVEl       = $('battV');
+const battAEl       = $('battA');
+const battArcEl     = $('battArc');
+const rollEl        = $('rollVal');
+const pitchEl       = $('pitchVal');
+const yawEl         = $('yawVal');
+const compassRoseEl = $('compassRose');
+const compassHdgEl  = $('compassHdgText');
+const compassHdgBig = $('compassHdgBig');
+const compassDirEl  = $('compassDir');
+const flowDotEl     = $('flowDot');
+const flowXEl       = $('flowXVal');
+const flowYEl       = $('flowYVal');
+const qualityFillEl = $('qualityFill');
+const qualityValEl  = $('qualityVal');
+const ahiMovingEl   = $('ahiMoving');
+const altTrendCur   = $('altTrendCurrent');
+const sysTimeEl     = $('sysTime');
+
+// canvas
+const canvas = $('altCanvas');
+const ctx = canvas.getContext('2d');
+
+// ─────────────────────────────────────────────
+//  ATTITUDE INDICATOR
+// ─────────────────────────────────────────────
+function updateAHI(roll, pitch){
+  // roll: rotate whole group, pitch: shift vertically (3px per degree)
+  const pitchShift = pitch * 3;
+  ahiMovingEl.setAttribute('transform',
+    `rotate(${roll},100,100) translate(0,${pitchShift})`
+  );
+}
+
+// ─────────────────────────────────────────────
+//  BATTERY ARC
+// ─────────────────────────────────────────────
+// Total arc length = 235.6 (270° of a circle r=50, circumference=314.16, 270/360*314.16=235.6)
+function updateBatteryArc(pct){
+  const totalArc = 235.6;
+  const filled   = (pct / 100) * totalArc;
+  battArcEl.setAttribute('stroke-dasharray', `${filled} ${314.16 - filled}`);
+  // Color based on level
+  const color = pct > 50 ? '#3fb950' : pct > 25 ? '#d29922' : '#f85149';
+  battPctEl.style.color = color;
+}
+
+// ─────────────────────────────────────────────
+//  ALTITUDE TREND CANVAS
+// ─────────────────────────────────────────────
+function resizeCanvas(){
+  const wrap = canvas.parentElement;
+  canvas.width  = wrap.clientWidth  * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  canvas.style.width  = wrap.clientWidth  + 'px';
+  canvas.style.height = wrap.clientHeight + 'px';
+}
+
+function drawAltChart(){
+  resizeCanvas();
+  const w = canvas.width, h = canvas.height;
+  const dpr = devicePixelRatio;
+  ctx.clearRect(0,0,w,h);
+
+  const hist = state.altHistory;
+  if(hist.length < 2) return;
+
+  const maxAlt = 6;
+  const now = hist[hist.length-1].t;
+  const windowSec = 60;
+  const startT = now - windowSec;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(48,54,61,.8)';
+  ctx.lineWidth   = dpr;
+  for(let alt=0; alt<=maxAlt; alt++){
+    const y = h - (alt/maxAlt)*h;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+  }
+
+  // Fill
+  ctx.beginPath();
+  hist.forEach((pt,i)=>{
+    const x = ((pt.t - startT)/windowSec)*w;
+    const y = h - (pt.alt/maxAlt)*h;
+    if(i===0) ctx.moveTo(x,h);
+    ctx.lineTo(x,y);
+  });
+  ctx.lineTo(w,h); ctx.closePath();
+  ctx.fillStyle = 'rgba(57,208,216,.07)';
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  hist.forEach((pt,i)=>{
+    const x = ((pt.t - startT)/windowSec)*w;
+    const y = h - (pt.alt/maxAlt)*h;
+    i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.strokeStyle = '#39d0d8';
+  ctx.lineWidth   = 2*dpr;
+  ctx.lineJoin    = 'round';
+  ctx.stroke();
+
+  // Current point glow
+  if(hist.length > 0){
+    const last = hist[hist.length-1];
+    const lx = ((last.t - startT)/windowSec)*w;
+    const ly = h - (last.alt/maxAlt)*h;
+    ctx.beginPath();
+    ctx.arc(lx,ly,4*dpr,0,Math.PI*2);
+    ctx.fillStyle='#39d0d8';
+    ctx.fill();
+    // glow
+    const grd=ctx.createRadialGradient(lx,ly,0,lx,ly,12*dpr);
+    grd.addColorStop(0,'rgba(57,208,216,.3)');
+    grd.addColorStop(1,'transparent');
+    ctx.fillStyle=grd;
+    ctx.beginPath();ctx.arc(lx,ly,12*dpr,0,Math.PI*2);ctx.fill();
+  }
+}
+
+// ─────────────────────────────────────────────
+//  RENDER
+// ─────────────────────────────────────────────
+let _lastRoll=0, _lastPitch=0, _lastHeading=0;
+let _lastAlt=0, _lastBattPct=100, _lastBattV=11.8, _lastBattA=0;
+let _lastFlowX=0, _lastFlowY=0, _lastQuality=100;
+
+function render(){
+  const s = state;
+
+  // Status bar
+  flightModeEl.textContent = s.flightMode;
+  armStatusEl.textContent  = s.armStatus;
+  armStatusEl.style.color  = s.armStatus==='ARMED' ? 'var(--green)' : 'var(--muted)';
+
+  const altDisp = s.altitude.toFixed(2);
+  altitudeEl.innerHTML = `${altDisp}<span class="sc-unit">m</span>`;
+  headingEl.innerHTML  = `${fmtHdg(s.heading)}<span class="sc-unit">°</span>`;
+  missionEl.textContent= s.missionState;
+  missionEl.style.color= s.missionState==='MISSION ACTIVE'?'var(--green)':
+                          s.missionState==='LANDING'?'var(--yellow)':'var(--muted)';
+
+  // Attitude indicator
+  _lastRoll  = lerp(_lastRoll,  s.roll,  .25);
+  _lastPitch = lerp(_lastPitch, s.pitch, .25);
+  updateAHI(_lastRoll, _lastPitch);
+  rollEl.textContent  = (_lastRoll  >= 0 ? '+' : '') + fmt1(_lastRoll)  + '°';
+  pitchEl.textContent = (_lastPitch >= 0 ? '+' : '') + fmt1(_lastPitch) + '°';
+  yawEl.textContent   = (s.yaw >= 0 ? '+' : '') + fmt1(s.yaw) + '°';
+
+  // Compass needle: needle points north, rose rotates by -heading
+  _lastHeading = lerp(_lastHeading, s.heading, .08);
+  compassRoseEl.setAttribute('transform',`rotate(${-_lastHeading},100,100)`);
+  compassHdgEl.textContent  = fmtHdg(s.heading)+'°';
+  compassHdgBig.textContent = fmtHdg(s.heading)+'°';
+  compassDirEl.textContent  = headingDir(s.heading);
+
+  // Battery
+  _lastBattPct = lerp(_lastBattPct, s.battPercent, .05);
+  _lastBattV   = lerp(_lastBattV,   s.battVoltage,  .05);
+  _lastBattA   = lerp(_lastBattA,   s.battCurrent,  .1);
+  updateBatteryArc(_lastBattPct);
+  battPctEl.textContent = Math.round(_lastBattPct) + '';
+  battVEl.innerHTML  = _lastBattV.toFixed(2)+'<span style="font-size:10px;color:var(--muted)">V</span>';
+  battAEl.innerHTML  = _lastBattA.toFixed(1)+'<span style="font-size:10px;color:var(--muted)">A</span>';
+
+  // Optical flow dot (50% = center of the 130px plot)
+  // flow ±0.5 maps to ±40% of half-width
+  const dotX = 50 + clamp(s.flowX * 120, -48, 48);
+  const dotY = 50 + clamp(s.flowY * 120, -48, 48);
+  flowDotEl.style.left = dotX+'%';
+  flowDotEl.style.top  = dotY+'%';
+  flowXEl.textContent  = (s.flowX >= 0?'+':'')+fmt3(s.flowX);
+  flowYEl.textContent  = (s.flowY >= 0?'+':'')+fmt3(s.flowY);
+  qualityFillEl.style.width = s.flowQuality+'%';
+  qualityValEl.textContent  = Math.round(s.flowQuality)+'%';
+
+  // Altitude trend text
+  altTrendCur.textContent = s.altitude.toFixed(2)+'m';
+
+  // Chart
+  drawAltChart();
+
+  requestAnimationFrame(render);
+}
+
+// ─────────────────────────────────────────────
+//  SYSTEM CLOCK
+// ─────────────────────────────────────────────
+function updateClock(){
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2,'0');
+  const mm = String(now.getMinutes()).padStart(2,'0');
+  const ss = String(now.getSeconds()).padStart(2,'0');
+  sysTimeEl.textContent = `${hh}:${mm}:${ss}`;
+}
+
+// ─────────────────────────────────────────────
+//  ALTITUDE HISTORY
+// ─────────────────────────────────────────────
+function appendAltHistory(){
+  const now = (Date.now() - state.simStart) / 1000;
+  state.altHistory.push({t: now, alt: state.altitude});
+  // Keep only points in last 60+2 seconds
+  const cutoff = now - 62;
+  while(state.altHistory.length > 0 && state.altHistory[0].t < cutoff){
+    state.altHistory.shift();
+  }
+  if(state.altHistory.length > 120) state.altHistory.shift();
+}
+
+// ─────────────────────────────────────────────
+//  COMPASS TICKS (build once)
+// ─────────────────────────────────────────────
+function buildCompassTicks(){
+  const svg = $('compassSVG');
+  const minorG = $('compassTicks');
+  const majorG = $('compassMajTicks');
+  const cx=100, cy=100, outerR=88;
+  for(let deg=0;deg<360;deg+=10){
+    const rad = (deg-90)*Math.PI/180;
+    const isMajor = deg%30===0;
+    const innerR = isMajor ? outerR-12 : outerR-6;
+    const x1 = cx + outerR*Math.cos(rad), y1 = cy + outerR*Math.sin(rad);
+    const x2 = cx + innerR*Math.cos(rad), y2 = cy + innerR*Math.sin(rad);
+    const l = document.createElementNS('http://www.w3.org/2000/svg','line');
+    l.setAttribute('x1',x1); l.setAttribute('y1',y1);
+    l.setAttribute('x2',x2); l.setAttribute('y2',y2);
+    (isMajor?majorG:minorG).appendChild(l);
+  }
+}
+
+// ─────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────
+buildCompassTicks();
+updateBatteryArc(100);
+
+// Update sim every 200ms
+setInterval(()=>{
+  updateSim();
+  appendAltHistory();
+}, 200);
+
+// Clock every second
+setInterval(updateClock, 1000);
+updateClock();
+
+// Start render loop
+requestAnimationFrame(render);
+
+// Handle resize
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+</script>
+</body>
+</html>
